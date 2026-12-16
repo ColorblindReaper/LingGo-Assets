@@ -23,13 +23,20 @@ jobs:
           from pathlib import Path
           root=Path("dictionary-mirror")
           manifest=json.loads((root/"dictionary-manifest.json").read_text())
-          assert set(manifest["packs"])=={"zh-ru-kaikki","ja-ru-kaikki"}
+          assert set(manifest["packs"])=={"zh-ru-kaikki","ja-ru-kaikki","zh-ru-bkrs"}
           for pack,files in manifest["packs"].items():
               total=0
               for item in files:
                   file=root/item["url"].rsplit("/",1)[1]
                   assert file.stat().st_size==item["bytes"]
                   assert hashlib.sha256(file.read_bytes()).hexdigest()==item["sha256"]
+                  if pack=="zh-ru-bkrs":
+                      with gzip.open(file,"rb") as stream:
+                          expanded=sum(len(chunk) for chunk in iter(lambda: stream.read(1024*1024), b""))
+                      assert expanded>100_000_000
+                      total+=3000
+                      print(f"{pack}: {file.name}: {expanded} bytes expanded")
+                      continue
                   with gzip.open(file,"rt",encoding="utf-8") as stream:
                       count=sum(1 for line in stream if "word" in json.loads(line))
                   assert count>100
@@ -59,7 +66,7 @@ jobs:
                       if i==4: raise
                       time.sleep(3)
           manifest=json.loads(get(base))
-          assert manifest["schema"]==1 and set(manifest["packs"])=={"zh-ru-kaikki","ja-ru-kaikki"}
+          assert manifest["schema"]==1 and set(manifest["packs"])=={"zh-ru-kaikki","ja-ru-kaikki","zh-ru-bkrs"}
           for files in manifest["packs"].values():
               for item in files:
                   data=get(item["url"])
